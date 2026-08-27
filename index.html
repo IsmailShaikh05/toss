@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chit-Pat 3D Coin Toss</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes pulseSlow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.95); }
+    }
+    .animate-pulse-slow {
+      animation: pulseSlow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    .coin-perspective {
+      perspective: 1200px;
+    }
+    .preserve-3d {
+      transform-style: preserve-3d;
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0a0a0a] text-white flex flex-col items-center justify-between p-4 sm:p-8 md:p-12 overflow-x-hidden font-sans relative select-none">
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 w-full h-full"></canvas>
+
+  <!-- 3 Secret Corner Dots -->
+  <!-- 🔵 Top-Left: CHIT -->
+  <button
+    id="secret-blue-dot"
+    type="button"
+    aria-label="Status top left"
+    class="fixed top-5 left-5 sm:top-7 sm:left-7 z-50 p-2 cursor-pointer group opacity-40 hover:opacity-100 transition-opacity"
+  >
+    <span id="dot-blue-span" class="block w-2.5 h-2.5 rounded-full bg-blue-500/60 group-hover:bg-blue-400 group-hover:scale-110 transition-all duration-300"></span>
+  </button>
+
+  <!-- 🔴 Top-Right: PAT -->
+  <button
+    id="secret-red-dot"
+    type="button"
+    aria-label="Status top right"
+    class="fixed top-5 right-5 sm:top-7 sm:right-7 z-50 p-2 cursor-pointer group opacity-40 hover:opacity-100 transition-opacity"
+  >
+    <span id="dot-red-span" class="block w-2.5 h-2.5 rounded-full bg-red-500/60 group-hover:bg-red-400 group-hover:scale-110 transition-all duration-300"></span>
+  </button>
+
+  <!-- 🟢 Bottom-Right: RANDOM -->
+  <button
+    id="secret-green-dot"
+    type="button"
+    aria-label="Status bottom right"
+    class="fixed bottom-5 right-5 sm:bottom-7 sm:right-7 z-50 p-2 cursor-pointer group opacity-40 hover:opacity-100 transition-opacity"
+  >
+    <span id="dot-green-span" class="block w-2.5 h-2.5 rounded-full bg-green-500/60 group-hover:bg-green-400 group-hover:scale-110 transition-all duration-300"></span>
+  </button>
+
+  <!-- Sleek Dark Subtle Radial Backdrop -->
+  <div
+    class="absolute inset-0 opacity-20 pointer-events-none"
+    style="background: radial-gradient(circle at 50% 50%, #2a2a2a 0%, transparent 70%);"
+  ></div>
+
+  <!-- HEADER -->
+  <header class="w-full max-w-4xl mx-auto flex items-center justify-between z-10 pt-2 pb-4">
+    <!-- Sound Toggle -->
+    <button
+      id="sound-toggle-btn"
+      type="button"
+      aria-label="Toggle sound"
+      class="p-2.5 rounded-full bg-white/5 border border-white/10 text-gray-400 hover:text-white hover:border-white/20 transition-all cursor-pointer"
+      title="Toggle Sound"
+    >
+      <svg id="sound-icon-on" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+      </svg>
+      <svg id="sound-icon-off" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+      </svg>
+    </button>
+
+    <!-- Center Sleek Title -->
+    <div class="text-center">
+      <h1 class="text-xs uppercase tracking-[0.4em] text-gray-400 font-medium mb-1.5">
+        Premium Toss Interface
+      </h1>
+      <div class="h-px w-24 bg-gradient-to-r from-transparent via-gray-700 to-transparent mx-auto"></div>
+    </div>
+
+    <!-- Empty spacer for balance -->
+    <div class="w-8 h-8"></div>
+  </header>
+
+  <!-- MAIN ARENA -->
+  <main class="flex-1 flex flex-col items-center justify-center z-10 w-full max-w-2xl mx-auto my-auto py-4">
+    
+    <!-- 3D Coin Stage -->
+    <div id="coin-container" class="relative flex flex-col items-center justify-center select-none py-6 sm:py-8 cursor-pointer group">
+      <!-- Glow -->
+      <div class="absolute inset-0 rounded-full blur-3xl bg-yellow-600/10 scale-150 pointer-events-none"></div>
+
+      <!-- Perspective Container -->
+      <div class="relative w-60 h-60 sm:w-68 sm:h-68 md:w-76 md:h-76 coin-perspective">
+        <!-- 3D Flipping Body -->
+        <div id="coin-3d-body" class="w-full h-full relative preserve-3d" style="transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);">
+          
+          <!-- FRONT FACE: CHIT -->
+          <div
+            id="coin-face-chit"
+            class="absolute inset-0 rounded-full flex items-center justify-center shadow-[0_20px_50px_rgba(0,0,0,0.6),inset_0_2px_10px_rgba(255,255,255,0.4)] border-4 border-[#B8860B] overflow-hidden bg-gradient-to-br from-[#FFD700] via-[#D4AF37] to-[#8B4513] p-1.5 backface-hidden"
+            style="transform: translateZ(5px);"
+          >
+            <div class="w-full h-full rounded-full border-[5px] border-[#B8860B] flex flex-col items-center justify-center bg-gradient-to-br from-[#D4AF37] via-[#FFD700] to-[#B8860B] shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)] relative overflow-hidden">
+              <div class="absolute inset-0 rounded-full opacity-30 mix-blend-overlay pointer-events-none" style="background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 45%, rgba(0,0,0,0.4) 100%);"></div>
+              <div class="absolute inset-2 rounded-full border border-amber-900/25 pointer-events-none"></div>
+              
+              <div class="flex items-center gap-1.5 mb-1 text-[#5c4033]/60 relative z-10">
+                <span class="text-[10px]">★</span>
+                <span class="text-xs font-bold">★</span>
+                <span class="text-[10px]">★</span>
+              </div>
+              <span style="font-family: Georgia, Cambria, serif;" class="text-5xl sm:text-6xl font-bold tracking-wider text-[#4a3328] drop-shadow-sm select-none relative z-10">
+                CHIT
+              </span>
+              <div class="w-12 h-1 bg-[#4a3328]/25 rounded-full mt-2 relative z-10"></div>
+            </div>
+            <div class="absolute inset-0 rounded-full shadow-[inset_0_-4px_12px_rgba(0,0,0,0.4)] pointer-events-none"></div>
+          </div>
+
+          <!-- 3D CYLINDRICAL EDGE SLICES -->
+          <div class="absolute inset-0 rounded-full pointer-events-none border border-amber-950/40" style="transform: translateZ(-4px); background: #996515;"></div>
+          <div class="absolute inset-0 rounded-full pointer-events-none border border-amber-950/40" style="transform: translateZ(-2px); background: #b8860b;"></div>
+          <div class="absolute inset-0 rounded-full pointer-events-none border border-amber-950/40" style="transform: translateZ(0px); background: #996515;"></div>
+          <div class="absolute inset-0 rounded-full pointer-events-none border border-amber-950/40" style="transform: translateZ(2px); background: #b8860b;"></div>
+          <div class="absolute inset-0 rounded-full pointer-events-none border border-amber-950/40" style="transform: translateZ(4px); background: #996515;"></div>
+
+          <!-- BACK FACE: PAT -->
+          <div
+            id="coin-face-pat"
+            class="absolute inset-0 rounded-full flex items-center justify-center shadow-[0_20px_50px_rgba(0,0,0,0.6),inset_0_2px_10px_rgba(255,255,255,0.4)] border-4 border-[#B8860B] overflow-hidden bg-gradient-to-br from-[#FFD700] via-[#D4AF37] to-[#8B4513] p-1.5 backface-hidden"
+            style="transform: rotateX(180deg) translateZ(5px);"
+          >
+            <div class="w-full h-full rounded-full border-[5px] border-[#B8860B] flex flex-col items-center justify-center bg-gradient-to-br from-[#D4AF37] via-[#FFD700] to-[#B8860B] shadow-[inset_0_2px_6px_rgba(0,0,0,0.35)] relative overflow-hidden">
+              <div class="absolute inset-0 rounded-full opacity-30 mix-blend-overlay pointer-events-none" style="background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 45%, rgba(0,0,0,0.4) 100%);"></div>
+              <div class="absolute inset-2 rounded-full border border-amber-900/25 pointer-events-none"></div>
+              
+              <div class="flex items-center gap-1.5 mb-1 text-[#5c4033]/60 relative z-10">
+                <span class="text-[10px]">✦</span>
+                <span class="text-xs">👑</span>
+                <span class="text-[10px]">✦</span>
+              </div>
+              <span style="font-family: Georgia, Cambria, serif;" class="text-5xl sm:text-6xl font-bold tracking-wider text-[#4a3328] drop-shadow-sm select-none relative z-10">
+                PAT
+              </span>
+              <div class="w-12 h-1 bg-[#4a3328]/25 rounded-full mt-2 relative z-10"></div>
+            </div>
+            <div class="absolute inset-0 rounded-full shadow-[inset_0_-4px_12px_rgba(0,0,0,0.4)] pointer-events-none"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Drop Shadow -->
+      <div id="coin-shadow" class="mt-6 sm:mt-8 h-4 sm:h-5 w-[150px] rounded-full bg-black/80 filter blur-md pointer-events-none transition-all duration-500"></div>
+    </div>
+
+    <!-- Status / Result Display & Flip Button -->
+    <div class="mt-6 sm:mt-10 flex flex-col items-center w-full">
+      <!-- Status Capsule -->
+      <div class="mb-6 h-12 flex items-center justify-center">
+        <div id="status-capsule" class="bg-white/5 backdrop-blur-md border border-white/10 px-6 py-2 rounded-full flex items-center space-x-3 shadow-lg">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-yellow-400 animate-pulse-slow"></span>
+          <span id="status-text" class="text-xs sm:text-sm font-medium tracking-[0.25em] uppercase text-gray-300">
+            Awaiting Toss
+          </span>
+        </div>
+      </div>
+
+      <!-- Primary Flip Button -->
+      <button
+        id="flip-coin-btn"
+        type="button"
+        class="group relative px-14 sm:px-20 py-4 sm:py-5 bg-white text-black font-bold text-lg sm:text-xl uppercase tracking-[0.2em] rounded-full transition-all duration-300 hover:scale-105 active:scale-95 shadow-[0_10px_30px_rgba(255,255,255,0.1)] overflow-hidden cursor-pointer select-none"
+      >
+        <span id="btn-text" class="relative z-10">Flip Coin</span>
+        <div class="absolute inset-0 bg-gradient-to-r from-yellow-400 to-yellow-200 opacity-0 group-hover:opacity-100 rounded-full transition-opacity duration-300 pointer-events-none"></div>
+      </button>
+
+      <span class="text-[11px] text-gray-500 mt-3 font-medium tracking-wide">
+        Tap coin or press Spacebar
+      </span>
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="w-full max-w-4xl mx-auto z-10 flex items-center justify-center py-4 border-t border-white/5">
+    <p class="text-[10px] uppercase tracking-[0.25em] text-gray-500">
+      Chit • Pat • Precision 3D Engine
+    </p>
+  </footer>
+
+  <!-- SCRIPT LOGIC -->
+  <script>
+    // Audio Context & Sound Synthesizer
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playCoinFlickSound() {
+      if (!soundEnabled) return;
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const gainNode = ctx.createGain();
+
+        osc1.type = 'triangle';
+        osc1.frequency.setValueAtTime(3200, now);
+        osc1.frequency.exponentialRampToValueAtTime(1400, now + 0.08);
+
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(5400, now);
+        osc2.frequency.exponentialRampToValueAtTime(2600, now + 0.12);
+
+        gainNode.gain.setValueAtTime(0.4, now);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+        osc1.connect(gainNode);
+        osc2.connect(gainNode);
+        gainNode.connect(ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.15);
+        osc2.stop(now + 0.15);
+      } catch (e) {}
+    }
+
+    function playSpinWhoosh(durationSeconds = 5.0) {
+      if (!soundEnabled) return;
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const osc = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(180, now);
+
+        lfo.frequency.setValueAtTime(9, now);
+        lfo.frequency.linearRampToValueAtTime(2.5, now + durationSeconds);
+        lfoGain.gain.setValueAtTime(120, now);
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1200, now);
+        filter.Q.setValueAtTime(6, now);
+
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.linearRampToValueAtTime(0.12, now + 0.4);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + durationSeconds);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        lfo.start(now);
+        osc.start(now);
+        lfo.stop(now + durationSeconds);
+        osc.stop(now + durationSeconds);
+      } catch (e) {}
+    }
+
+    function playCoinLandingSound() {
+      if (!soundEnabled) return;
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const freqs = [1850, 3120, 4800, 6900];
+        const delays = [0, 0.04, 0.11, 0.19];
+        const decays = [0.65, 0.4, 0.25, 0.15];
+        const volumes = [0.35, 0.22, 0.14, 0.08];
+
+        delays.forEach((delay, idx) => {
+          const hitTime = now + delay;
+          freqs.forEach((freq, fIdx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = fIdx % 2 === 0 ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(freq * (1 + (Math.random() * 0.04 - 0.02)), hitTime);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.96, hitTime + decays[idx]);
+
+            const vol = volumes[idx] / (fIdx + 1);
+            gain.gain.setValueAtTime(vol, hitTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, hitTime + decays[idx]);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(hitTime);
+            osc.stop(hitTime + decays[idx]);
+          });
+        });
+      } catch (e) {}
+    }
+
+    // Confetti Engine
+    function fireConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const particles = [];
+      const colors = ['#f59e0b', '#fbbf24', '#d97706', '#38bdf8', '#fb7185', '#ffffff'];
+
+      for (let i = 0; i < 70; i++) {
+        particles.push({
+          x: canvas.width / 2,
+          y: canvas.height / 2 + 50,
+          vx: (Math.random() - 0.5) * 16,
+          vy: (Math.random() - 0.8) * 18,
+          size: Math.random() * 8 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rotation: Math.random() * 360,
+          vRotation: (Math.random() - 0.5) * 12,
+          alpha: 1,
+        });
+      }
+
+      const startTime = Date.now();
+      function render() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const elapsed = (Date.now() - startTime) / 1000;
+        let active = false;
+
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.45; // gravity
+          p.rotation += p.vRotation;
+          p.alpha = Math.max(0, 1 - elapsed / 1.5);
+
+          if (p.alpha > 0) {
+            active = true;
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rotation * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = p.alpha;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+            ctx.restore();
+          }
+        });
+
+        if (active) {
+          requestAnimationFrame(render);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      render();
+    }
+
+    // App State
+    let isFlipping = false;
+    let currentRotationX = 0;
+    let secretTarget = 'RANDOM'; // 'CHIT' | 'PAT' | 'RANDOM'
+
+    const coinBody = document.getElementById('coin-3d-body');
+    const coinContainer = document.getElementById('coin-container');
+    const flipBtn = document.getElementById('flip-coin-btn');
+    const btnText = document.getElementById('btn-text');
+    const statusCapsule = document.getElementById('status-capsule');
+    const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+
+    const blueDot = document.getElementById('secret-blue-dot');
+    const redDot = document.getElementById('secret-red-dot');
+    const greenDot = document.getElementById('secret-green-dot');
+    const blueSpan = document.getElementById('dot-blue-span');
+    const redSpan = document.getElementById('dot-red-span');
+    const greenSpan = document.getElementById('dot-green-span');
+
+    const soundBtn = document.getElementById('sound-toggle-btn');
+    const soundOn = document.getElementById('sound-icon-on');
+    const soundOff = document.getElementById('sound-icon-off');
+
+    // Sound toggle
+    soundBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      if (soundEnabled) {
+        soundOn.classList.remove('hidden');
+        soundOff.classList.add('hidden');
+      } else {
+        soundOn.classList.add('hidden');
+        soundOff.classList.remove('hidden');
+      }
+    });
+
+    // Secret controls updater
+    function updateSecretDotsUI() {
+      blueSpan.className = secretTarget === 'CHIT'
+        ? 'block w-2.5 h-2.5 rounded-full bg-blue-400 ring-2 ring-blue-500/60 scale-125 shadow-[0_0_8px_rgba(96,165,250,0.8)] transition-all duration-300'
+        : 'block w-2.5 h-2.5 rounded-full bg-blue-500/60 group-hover:bg-blue-400 group-hover:scale-110 transition-all duration-300';
+
+      redSpan.className = secretTarget === 'PAT'
+        ? 'block w-2.5 h-2.5 rounded-full bg-red-400 ring-2 ring-red-500/60 scale-125 shadow-[0_0_8px_rgba(248,113,113,0.8)] transition-all duration-300'
+        : 'block w-2.5 h-2.5 rounded-full bg-red-500/60 group-hover:bg-red-400 group-hover:scale-110 transition-all duration-300';
+
+      greenSpan.className = secretTarget === 'RANDOM'
+        ? 'block w-2.5 h-2.5 rounded-full bg-green-400 ring-2 ring-green-500/60 scale-125 shadow-[0_0_8px_rgba(74,222,128,0.8)] transition-all duration-300'
+        : 'block w-2.5 h-2.5 rounded-full bg-green-500/60 group-hover:bg-green-400 group-hover:scale-110 transition-all duration-300';
+    }
+
+    function setSecret(target) {
+      secretTarget = target;
+      updateSecretDotsUI();
+
+      // If mid-flip, immediately adjust the target orientation
+      if (isFlipping) {
+        let outcome = target === 'CHIT' ? 'CHIT' : (target === 'PAT' ? 'PAT' : (Math.random() < 0.5 ? 'CHIT' : 'PAT'));
+        const targetMod = outcome === 'CHIT' ? 0 : 180;
+        const currentMod = ((currentRotationX % 360) + 360) % 360;
+        const delta = (targetMod - currentMod + 360) % 360;
+        currentRotationX = currentRotationX + delta;
+        coinBody.style.transform = `rotateX(${currentRotationX}deg) rotateY(0deg)`;
+      }
+    }
+
+    blueDot.addEventListener('click', () => setSecret('CHIT'));
+    redDot.addEventListener('click', () => setSecret('PAT'));
+    greenDot.addEventListener('click', () => setSecret('RANDOM'));
+
+    // Flip action
+    function flipCoin() {
+      if (isFlipping) return;
+      isFlipping = true;
+
+      // Disable button
+      flipBtn.disabled = true;
+      flipBtn.classList.add('opacity-60', 'cursor-not-allowed', 'scale-95');
+      btnText.textContent = 'Flipping...';
+
+      // Status update
+      statusDot.className = 'w-2 h-2 rounded-full bg-yellow-400 animate-ping';
+      statusText.textContent = 'Flipping In Air...';
+
+      // Sound
+      playCoinFlickSound();
+      playSpinWhoosh(5.0);
+
+      // Determine outcome
+      let outcome;
+      if (secretTarget === 'CHIT') outcome = 'CHIT';
+      else if (secretTarget === 'PAT') outcome = 'PAT';
+      else outcome = Math.random() < 0.5 ? 'CHIT' : 'PAT';
+
+      // Compute 5s continuous 3D rotation
+      const baseSpins = 360 * 10; // 10 spins
+      const currentMod = ((currentRotationX % 360) + 360) % 360;
+      const targetMod = outcome === 'CHIT' ? 0 : 180;
+      const delta = (targetMod - currentMod + 360) % 360;
+      currentRotationX = currentRotationX + baseSpins + delta;
+
+      // Animate 5s
+      coinBody.style.transition = 'transform 5.0s cubic-bezier(0.22, 0.05, 0.2, 1)';
+      coinBody.style.transform = `rotateX(${currentRotationX}deg) rotateY(${Math.random() * 20 - 10}deg)`;
+
+      // Complete after 5 seconds
+      setTimeout(() => {
+        // Resolve final outcome if updated during 5s
+        let finalOutcome;
+        if (secretTarget === 'CHIT') finalOutcome = 'CHIT';
+        else if (secretTarget === 'PAT') finalOutcome = 'PAT';
+        else finalOutcome = outcome;
+
+        coinBody.style.transition = 'transform 0.4s ease-out';
+        coinBody.style.transform = `rotateX(${currentRotationX}deg) rotateY(0deg)`;
+
+        isFlipping = false;
+        flipBtn.disabled = false;
+        flipBtn.classList.remove('opacity-60', 'cursor-not-allowed', 'scale-95');
+        btnText.textContent = 'Flip Coin';
+
+        // Result presentation
+        const isChit = finalOutcome === 'CHIT';
+        statusDot.className = `w-2.5 h-2.5 rounded-full ${isChit ? 'bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.8)]' : 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]'}`;
+        statusText.innerHTML = `<span class="text-gray-400 mr-2">Result:</span><strong class="${isChit ? 'text-yellow-400' : 'text-amber-300'} font-bold">${finalOutcome}</strong>`;
+
+        playCoinLandingSound();
+        fireConfetti();
+
+        // Reset to RANDOM for next toss
+        secretTarget = 'RANDOM';
+        updateSecretDotsUI();
+      }, 5000);
+    }
+
+    flipBtn.addEventListener('click', flipCoin);
+    coinContainer.addEventListener('click', flipCoin);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && e.target === document.body) {
+        e.preventDefault();
+        flipCoin();
+      }
+    });
+  </script>
+</body>
+</html>
